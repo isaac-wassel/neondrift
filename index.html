@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Neon Drift: Overdrive</title>
+    <style>
+        :root {
+            --neon-cyan: #00ffff;
+            --neon-magenta: #ff00ff;
+            --neon-pink: #ff007f;
+            --bg-dark: #020205;
+            --cyber-font: 'Orbitron', sans-serif;
+        }
+
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Press+Start+2P&display=swap');
+
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: var(--bg-dark);
+            color: #fff;
+            font-family: var(--cyber-font);
+            overflow: hidden;
+            touch-action: none;
+            text-transform: uppercase;
+        }
+
+        #game-container {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background: #000;
+        }
+
+        #game-container::after {
+            content: " ";
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.1) 50%);
+            background-size: 100% 4px;
+            pointer-events: none;
+            z-index: 50;
+        }
+
+        canvas { display: block; }
+
+        #ui {
+            position: absolute;
+            top: 30px;
+            left: 30px;
+            pointer-events: none;
+            z-index: 60;
+        }
+
+        #stats {
+            font-size: 0.7rem;
+            color: var(--neon-cyan);
+            text-shadow: 0 0 10px var(--neon-cyan);
+            font-family: 'Press Start 2P', cursive;
+            line-height: 2.2;
+        }
+
+        .menu-layer {
+            position: absolute;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            background: rgba(0, 0, 0, 0.95);
+            backdrop-filter: blur(20px);
+            width: 100%;
+            height: 100%;
+            z-index: 100;
+            transition: opacity 0.4s ease;
+        }
+
+        h1 {
+            font-size: 4.5rem;
+            margin: 0;
+            font-weight: 900;
+            text-align: center;
+            line-height: 0.85;
+            margin-bottom: 30px;
+            color: #fff;
+            text-shadow: 5px 5px 0px var(--neon-magenta), -4px -4px 0px var(--neon-cyan);
+        }
+
+        .button-group {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            width: 280px;
+            pointer-events: all;
+        }
+
+        button {
+            padding: 15px;
+            font-size: 1rem;
+            font-family: var(--cyber-font);
+            font-weight: 700;
+            background: rgba(255, 255, 255, 0.1);
+            border: 2px solid #fff;
+            color: #fff;
+            cursor: pointer;
+            clip-path: polygon(10% 0, 100% 0, 100% 70%, 90% 100%, 0 100%, 0% 30%);
+            transition: 0.2s;
+            pointer-events: auto;
+        }
+
+        button:hover:not(:disabled) {
+            background: #fff;
+            color: #000;
+            box-shadow: 0 0 25px #fff;
+            transform: scale(1.02);
+        }
+
+        button:disabled {
+            opacity: 0.3;
+            cursor: wait;
+        }
+
+        #shop-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+            width: 90%;
+            max-width: 600px;
+            margin-bottom: 30px;
+        }
+
+        .shop-card {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            padding: 15px;
+            text-align: center;
+            transition: 0.3s;
+        }
+
+        .shop-card.active {
+            border-color: var(--neon-cyan);
+            background: rgba(0, 255, 255, 0.1);
+        }
+
+        .price-tag {
+            font-family: 'Press Start 2P', cursive;
+            font-size: 0.55rem;
+            color: #ffcc00;
+            margin: 10px 0;
+        }
+
+        #transition-container {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            display: flex;
+            flex-direction: row;
+            z-index: 300;
+            pointer-events: none;
+        }
+
+        .t-bar {
+            flex: 1;
+            height: 0%;
+            background: linear-gradient(180deg, var(--neon-magenta) 0%, #ffffff 50%, var(--neon-cyan) 100%);
+            box-shadow: 0 0 40px rgba(255, 255, 255, 0.8);
+            transition: height 0.6s cubic-bezier(0.8, 0, 0.2, 1);
+            margin-right: -2px; 
+            transform-origin: top;
+        }
+
+        .t-bar.active { height: 100%; }
+        .t-bar.exit { align-self: flex-end; height: 0%; transform-origin: bottom; }
+
+        .hidden { display: none !important; }
+    </style>
+</head>
+<body>
+
+    <div id="game-container">
+        <div id="transition-container"></div>
+
+        <div id="ui">
+            <div id="stats">
+                DIST: <span id="distance">0</span>M<br>
+                CASH: <span id="bank-ui">0</span> CR<br>
+                VEL: <span id="speed">0</span> KM/H
+            </div>
+        </div>
+
+        <div id="menu" class="menu-layer">
+            <h1 id="main-title">NEON<br>DRIFT</h1>
+            <div style="color: #ffcc00; margin-bottom: 25px; font-family: 'Press Start 2P', cursive; font-size: 0.7rem;">
+                BANKED: <span id="total-credits">0</span>
+            </div>
+            <div class="button-group">
+                <button id="start-btn">INITIALIZE</button>
+                <button id="garage-btn" style="border-color: var(--neon-cyan); color: var(--neon-cyan);">GARAGE</button>
+            </div>
+        </div>
+
+        <div id="shop" class="menu-layer hidden">
+            <h1>GARAGE</h1>
+            <div id="shop-grid"></div>
+            <button id="back-btn" style="width: 200px;">BACK</button>
+        </div>
+
+        <canvas id="gameCanvas"></canvas>
+    </div>
+
+    <script type="module">
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const transContainer = document.getElementById('transition-container');
+        const menu = document.getElementById('menu');
+        const shopMenu = document.getElementById('shop');
+        const distanceEl = document.getElementById('distance');
+        const speedEl = document.getElementById('speed');
+        const totalCreditsEl = document.getElementById('total-credits');
+        const bankUiEl = document.getElementById('bank-ui');
+        const startBtn = document.getElementById('start-btn');
+        const garageBtn = document.getElementById('garage-btn');
+        
+        let width, height;
+        let gameActive = false;
+        let distance = 0;
+        let totalCredits = 0;
+        let speed = 0;
+        let targetSpeed = 0;
+        let roadOffset = 0;
+        let traffic = [];
+        
+        const vehicleSkins = [
+            { id: 'classic', name: 'RX-77', color: '#00ffff', price: 0, w: 60, h: 30, d: 80 },
+            { id: 'wide', name: 'BRUISER', color: '#ff00ff', price: 500, w: 80, h: 40, d: 70 },
+            { id: 'slim', name: 'STREAKER', color: '#00ff66', price: 1200, w: 45, h: 25, d: 100 },
+            { id: 'f1', name: 'FORMULA-N', color: '#ffcc00', price: 2500, w: 70, h: 20, d: 110 },
+        ];
+        
+        let ownedSkins = ['classic'];
+        let activeSkin = vehicleSkins[0];
+        let player = { x: 0, y: 0, targetX: 0 };
+
+        const barCount = 40;
+        for(let i=0; i<barCount; i++) {
+            const bar = document.createElement('div');
+            bar.className = 't-bar';
+            bar.style.transitionDelay = (i * 0.015) + 's';
+            transContainer.appendChild(bar);
+        }
+
+        function triggerTransition(callback) {
+            const bars = document.querySelectorAll('.t-bar');
+            bars.forEach(b => { b.classList.remove('exit'); b.classList.add('active'); });
+            setTimeout(() => {
+                if (callback) callback();
+                bars.forEach(b => { b.classList.add('exit'); b.classList.remove('active'); });
+            }, 750);
+        }
+
+        function resize() {
+            width = window.innerWidth;
+            height = window.innerHeight;
+            canvas.width = width;
+            canvas.height = height;
+            player.x = width / 2;
+            player.targetX = width / 2;
+            player.y = height * 0.9;
+        }
+        window.onresize = resize;
+        resize();
+
+        window.onmousemove = (e) => player.targetX = e.clientX;
+        window.ontouchmove = (e) => {
+            if(gameActive) e.preventDefault();
+            player.targetX = e.touches[0].clientX;
+        };
+
+        function drawWireBox(x, y, w, h, d, color, perspective, tilt = 0) {
+            const p = perspective;
+            const hw = (w * p) / 2;
+            const hh = (h * p) / 2;
+            const dep = (d * p);
+            ctx.strokeStyle = color;
+            ctx.lineWidth = 1.5 * p;
+            ctx.shadowBlur = 8 * p;
+            ctx.shadowColor = color;
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.rotate(tilt);
+            ctx.beginPath();
+            ctx.moveTo(-hw, hh); ctx.lineTo(hw, hh);
+            ctx.lineTo(hw * 0.85, hh - dep); ctx.lineTo(-hw * 0.85, hh - dep);
+            ctx.closePath(); ctx.stroke();
+            ctx.strokeRect(-hw, -hh, hw * 2, hh * 2);
+            ctx.beginPath();
+            ctx.moveTo(-hw, -hh); ctx.lineTo(hw, -hh);
+            ctx.lineTo(hw * 0.85, -hh - dep); ctx.lineTo(-hw * 0.85, -hh - dep);
+            ctx.closePath(); ctx.stroke();
+            ctx.beginPath();
+            ctx.moveTo(-hw, -hh); ctx.lineTo(-hw * 0.85, -hh - dep);
+            ctx.moveTo(hw, -hh); ctx.lineTo(hw * 0.85, -hh - dep);
+            ctx.moveTo(-hw, hh); ctx.lineTo(-hw * 0.85, hh - dep);
+            ctx.moveTo(hw, hh); ctx.lineTo(hw * 0.85, hh - dep);
+            ctx.stroke();
+            ctx.restore();
+            ctx.shadowBlur = 0;
+        }
+
+        class TrafficCar {
+            constructor(spawnFar = true) { this.reset(spawnFar); }
+            reset(spawnFar) {
+                this.lane = Math.floor(Math.random() * 3) - 1; 
+                this.z = spawnFar ? 3000 + Math.random() * 2000 : 800 + Math.random() * 1500;
+                this.speedMult = 0.7 + Math.random() * 0.2; 
+                this.color = ['#ff0055', '#7700ff', '#ffaa00'][Math.floor(Math.random() * 3)];
+                this.w = 65; this.h = 35; this.d = 85;
+            }
+            update() {
+                const relativeMovement = (speed * 45) * (1 - this.speedMult);
+                this.z -= relativeMovement;
+                if(this.z < -400) this.reset(true);
+            }
+            draw() {
+                const horizonY = height * 0.45;
+                const p = 400 / (this.z + 400);
+                if(p < 0 || p > 4.5) return;
+                const roadWidthAtZ = width * 1.5 * p;
+                const x = width/2 + (this.lane * (roadWidthAtZ/4));
+                const y = horizonY + (height - horizonY) * p;
+                drawWireBox(x, y, this.w, this.h, this.d, this.color, p);
+            }
+            checkCollision() {
+                const p = 400 / (this.z + 400);
+                const roadWidthAtZ = width * 1.5 * p;
+                const x = width/2 + (this.lane * (roadWidthAtZ/4));
+                if (p > 0.85 && p < 1.15) {
+                    const dx = Math.abs(player.x - x);
+                    return dx < (activeSkin.w * 0.75);
+                }
+                return false;
+            }
+        }
+
+        function populateShop() {
+            const grid = document.getElementById('shop-grid');
+            grid.innerHTML = '';
+            vehicleSkins.forEach(skin => {
+                const isOwned = ownedSkins.includes(skin.id);
+                const isActive = activeSkin.id === skin.id;
+                const card = document.createElement('div');
+                card.className = `shop-card ${isActive ? 'active' : ''}`;
+                card.innerHTML = `
+                    <div style="color: ${skin.color}; font-weight: 900;">${skin.name}</div>
+                    <div class="price-tag">${isOwned ? 'OWNED' : skin.price + ' CR'}</div>
+                    <button class="shop-btn" style="padding: 5px; font-size: 0.6rem; width: 100%; border-color: ${skin.color};" 
+                        ${!isOwned && totalCredits < skin.price ? 'disabled' : ''}>
+                        ${isActive ? 'EQUIPPED' : (isOwned ? 'SELECT' : 'BUY')}
+                    </button>
+                `;
+                card.querySelector('.shop-btn').onclick = () => handleShopClick(skin.id, skin.price);
+                grid.appendChild(card);
+            });
+        }
+
+        function handleShopClick(id, price) {
+            if (ownedSkins.includes(id)) {
+                activeSkin = vehicleSkins.find(s => s.id === id);
+            } else if (totalCredits >= price) {
+                totalCredits -= price;
+                ownedSkins.push(id);
+                activeSkin = vehicleSkins.find(s => s.id === id);
+            }
+            updateStatsUI();
+            populateShop();
+        }
+
+        function updateStatsUI() {
+            distanceEl.innerText = Math.floor(distance);
+            speedEl.innerText = Math.floor(speed * 20);
+            bankUiEl.innerText = Math.floor(totalCredits);
+            totalCreditsEl.innerText = Math.floor(totalCredits);
+        }
+
+        function initGame() {
+            triggerTransition(() => {
+                distance = 0; 
+                speed = 0; 
+                targetSpeed = 12; 
+                traffic = [
+                    new TrafficCar(false), 
+                    new TrafficCar(false), 
+                    new TrafficCar(true), 
+                    new TrafficCar(true),
+                    new TrafficCar(true)
+                ];
+                gameActive = true;
+                menu.classList.add('hidden');
+                shopMenu.classList.add('hidden');
+            });
+        }
+
+        function gameOver() {
+            gameActive = false;
+            totalCredits += Math.floor(distance * 0.5);
+            updateStatsUI();
+            document.getElementById('main-title').innerHTML = "SYSTEM<br>CRASH";
+            menu.classList.remove('hidden');
+        }
+
+        function update() {
+            if(gameActive) {
+                if(speed < targetSpeed) speed += 0.035;
+                distance += speed * 0.15;
+                updateStatsUI();
+                traffic.forEach(o => {
+                    o.update();
+                    if(o.checkCollision()) gameOver();
+                });
+            } else {
+                speed *= 0.94;
+            }
+            player.x += (player.targetX - player.x) * 0.15;
+            roadOffset = (roadOffset + speed * 45) % 1000;
+        }
+
+        function draw() {
+            ctx.fillStyle = '#000';
+            ctx.fillRect(0, 0, width, height);
+            const horizonY = height * 0.45;
+            ctx.fillStyle = '#fff';
+            for(let i=0; i<60; i++) {
+                const x = (i * 123456) % width;
+                const y = (i * 76543) % horizonY;
+                ctx.globalAlpha = 0.25;
+                ctx.fillRect(x, y, 1.5, 1.5);
+            }
+            ctx.globalAlpha = 1;
+            const segments = 25;
+            for (let i = segments; i >= 0; i--) {
+                const z1 = i * 100 - (roadOffset % 100);
+                const z2 = (i + 1) * 100 - (roadOffset % 100);
+                const p1 = 400 / (z1 + 400);
+                const p2 = 400 / (z2 + 400);
+                const y1 = horizonY + (height - horizonY) * p1;
+                const y2 = horizonY + (height - horizonY) * p2;
+                const w1 = width * 1.5 * p1;
+                const w2 = width * 1.5 * p2;
+                ctx.fillStyle = (i % 2 === 0) ? '#0a0a1a' : '#080816';
+                ctx.beginPath();
+                ctx.moveTo(width/2 - w1/2, y1); ctx.lineTo(width/2 + w1/2, y1);
+                ctx.lineTo(width/2 + w2/2, y2); ctx.lineTo(width/2 - w2/2, y2);
+                ctx.fill();
+                ctx.strokeStyle = '#ff00ff';
+                ctx.lineWidth = 4 * p1;
+                ctx.beginPath();
+                ctx.moveTo(width/2 - w1/2, y1); ctx.lineTo(width/2 - w2/2, y2);
+                ctx.stroke();
+                ctx.beginPath();
+                ctx.moveTo(width/2 + w1/2, y1); ctx.lineTo(width/2 + w2/2, y2);
+                ctx.stroke();
+                if (i % 3 === 0) {
+                    ctx.strokeStyle = 'rgba(0, 255, 255, 0.4)';
+                    ctx.lineWidth = 2 * p1;
+                    ctx.beginPath();
+                    ctx.moveTo(width/2 - w1/8, y1); ctx.lineTo(width/2 - w2/8, y2);
+                    ctx.moveTo(width/2 + w1/8, y1); ctx.lineTo(width/2 + w2/8, y2);
+                    ctx.stroke();
+                }
+            }
+            traffic.sort((a, b) => b.z - a.z);
+            traffic.forEach(o => o.draw());
+            if(gameActive || speed > 0.1) {
+                const tilt = (player.targetX - player.x) * 0.006;
+                drawWireBox(player.x, player.y, activeSkin.w, activeSkin.h, activeSkin.d, activeSkin.color, 1, tilt);
+            }
+            requestAnimationFrame(() => { update(); draw(); });
+        }
+
+        startBtn.addEventListener('click', () => {
+            initGame();
+        });
+
+        garageBtn.addEventListener('click', () => {
+            triggerTransition(() => {
+                menu.classList.add('hidden');
+                shopMenu.classList.remove('hidden');
+                populateShop();
+            });
+        });
+
+        document.getElementById('back-btn').onclick = () => triggerTransition(() => {
+            shopMenu.classList.add('hidden');
+            menu.classList.remove('hidden');
+        });
+
+        draw();
+    </script>
+</body>
+</html>
